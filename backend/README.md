@@ -1,6 +1,6 @@
 # CityQuest backend
 
-The MCP server, the single in-memory demo session and the AI replies for CityQuest. The contract is `docs/briefs.md` (the brief).
+The MCP server, the single in-memory demo session and the AI replies for CityQuest. The contract is `docs/briefs.md` (the brief, v2: four cities).
 
 ```
 Player -> VoiceOS -> POST /mcp -> game state -> frontend polls GET /state
@@ -31,8 +31,8 @@ npm run check-content       # validate content/content.json against the brief
 | GET | `/health` | none | `{ok, content, aiMode}`. Contains no secrets. |
 
 ### MCP tools (each returns text)
-- `start_scene(scene)`: `station`, `restaurant` or `market`. Returns the opening line.
-- `respond(utterance)`: the player's **exact** words (1 to 500 characters). Returns the character's reply. The tool description tells the VoiceOS agent not to translate or rewrite them.
+- `start_scene(scene, city?)`: `station`, `restaurant` or `market`, plus an optional city: `tokyo`, `paris`, `nyc` or `mexico`. If the city is omitted, the current one is kept. Returns the opening line in the city's language.
+- `respond(utterance)`: the player's **exact** words (1 to 500 characters). Returns the character's reply in the city's language: `ja-JP`, `fr-FR`, `en-US` or `es-MX`. The tool description tells the VoiceOS agent not to translate or rewrite them.
 - `get_help(type)`: `hint` sets and returns the hint and doesn't change `speechId`. `repeat` replays at speed 1 and `slower` at 0.75; both increment `speechId`.
 
 `respond` and `get_help` return an `isError` result saying "No scene is active" until a scene starts. Any failed call, including an AI error or timeout, leaves the state unchanged.
@@ -57,7 +57,7 @@ The MCP Inspector also works: `npx @modelcontextprotocol/inspector`, transport "
 ## Game rules (enforced in code, not by the model)
 
 - The AI returns `{reply, translation, goalMet}`, validated with zod. Invalid output or a timeout counts as a failed call.
-- The first `goalMet: true` in an attempt sets `completed=true` and reveals culture and trap. It also adds the stamp and passport entry, **only if not already present**. A later `goalMet` in the same attempt and replays never duplicate them.
+- The first `goalMet: true` in an attempt sets `completed=true` and reveals culture and trap. It also adds the `{city, scene}` stamp and passport entry, **only if not already present**. That allows 12 in total. A later `goalMet` in the same attempt and replays never duplicate them.
 - `start_scene` clears history, `lastUtterance` and `hint`.
 - Calls are serialised, so overlapping VoiceOS calls can't interleave.
 

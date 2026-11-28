@@ -1,9 +1,15 @@
 import type { AiInput, AiResult, Turn } from "./ai.js";
-import type { Content, Culture, Phrase, SceneId, TrapAlert } from "./content.js";
+import type { CityId, Content, Culture, Phrase, SceneId, TrapAlert } from "./content.js";
 
 export type SceneState = "map" | SceneId;
 
+export interface Stamp {
+  city: CityId;
+  scene: SceneId;
+}
+
 export interface PassportEntry {
+  city: CityId;
   scene: SceneId;
   phrases: Phrase[];
   culture: Culture | null;
@@ -13,6 +19,7 @@ export interface PassportEntry {
 /** Exactly the GET /state shape from the brief. Do not add or rename fields. */
 export interface PublicState {
   sessionId: "demo";
+  city: CityId;
   scene: SceneState;
   speechId: number;
   reply: string;
@@ -25,7 +32,7 @@ export interface PublicState {
   culture: Culture | null;
   trapAlert: TrapAlert | null;
   completed: boolean;
-  stamps: SceneId[];
+  stamps: Stamp[];
   passport: PassportEntry[];
 }
 
@@ -36,6 +43,7 @@ export const MAX_UTTERANCE_CHARS = 500;
 function initialState(speechId = 0): PublicState {
   return {
     sessionId: "demo",
+    city: "tokyo",
     scene: "map",
     speechId,
     reply: "",
@@ -80,11 +88,14 @@ export class Game {
     return run;
   }
 
-  startScene(scene: SceneId): Promise<string> {
+  /** city omitted = keep the current city (brief v2). */
+  startScene(scene: SceneId, city?: CityId): Promise<string> {
     return this.serial(() => {
-      const c = this.content[scene];
+      const nextCity = city ?? this.s.city;
+      const c = this.content[nextCity][scene];
       const next: PublicState = {
         ...this.s,
+        city: nextCity,
         scene,
         speechId: this.s.speechId + 1,
         reply: c.opening,
@@ -107,16 +118,17 @@ export class Game {
   respond(utterance: string): Promise<string> {
     return this.serial(async () => {
       const scene = this.activeScene();
+      const city = this.s.city;
       const u = utterance.trim();
       if (!u) throw new GameError("utterance is empty. Pass the player's exact words.");
       if (u.length > MAX_UTTERANCE_CHARS) throw new GameError(`utterance is longer than ${MAX_UTTERANCE_CHARS} characters`);
 
-      const c = this.content[scene];
+      const c = this.content[city][scene];
       // Any failure here propagates before we touch state.
-      const ai = await this.generate({ sceneId: scene, scene: c, history: [...this.history], utterance: u });
+      const ai = await this.generate({ city, sceneId: scene, scene: c, history: [...this.history], utterance: u });
 
       // The scene could not have changed (calls are serialised), but double-check before commit.
-      if (this.s.scene !== scene) throw new GameError("scene changed during the reply; try again");
+      if (this.s.scene !== scene || this.s.city !== city) throw new GameError("scene changed during the reply; try again");
 
       const next: PublicState = {
         ...this.s,
@@ -135,9 +147,10 @@ export class Game {
         next.completed = true;
         next.culture = structuredClone(c.culture);
         next.trapAlert = structuredClone(c.trapAlert);
-        if (!next.stamps.includes(scene)) next.stamps.push(scene);
-        if (!next.passport.some((p) => p.scene === scene)) {
+        if (!next.stamps.some((st) => st.city === city && st.scene === scene)) next.stamps.push({ city, scene });
+        if (!next.passport.some((p) => p.city === city && p.scene === scene)) {
           next.passport.push({
+            city,
             scene,
             phrases: structuredClone(c.phrases),
             culture: structuredClone(c.culture),
@@ -156,7 +169,7 @@ export class Game {
     return this.serial(() => {
       const scene = this.activeScene();
       if (type === "hint") {
-        const hint = this.content[scene].hint;
+        const hint = this.content[this.s.city][scene].hint;
         this.s = { ...this.s, hint }; // shown, not spoken: speechId unchanged
         return hint;
       }
@@ -175,7 +188,8 @@ export class Game {
   }
 
   private activeScene(): SceneId {
-    if (this.s.scene === "map") throw new GameError("No scene is active. Call start_scene first with station, restaurant or market.");
+    if (this.s.scene === "map")
+      throw new GameError("No scene is active. Call start_scene first with station, restaurant or market (and optionally a city: tokyo, paris, nyc or mexico).");
     return this.s.scene;
   }
 }

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "com.cityquest.tokyo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "name": "CityQuest",
-  "summary": "Rehearse beginner Japanese for a Tokyo trip by talking to characters at a station, restaurant and market.",
+  "summary": "Rehearse travel conversations in Tokyo, Paris, New York and Mexico City at a station, restaurant and market.",
   "publisher": {
     "id": "pub_cityquest",
     "name": "CityQuest"
@@ -16,7 +16,7 @@
     {
       "name": "start_scene",
       "title": "Start a CityQuest scene",
-      "description": "CityQuest is a voice game for rehearsing beginner Japanese for a trip to Tokyo. Use this tool when the player asks to start, go to, visit, play, restart or switch to a CityQuest place, in any language. station = train station / estación / gare / 駅. restaurant = restaurant / restaurante / レストラン. market = street market / mercado / marché / 市場. After it returns, read the returned Japanese line aloud exactly as written, then stop and let the player answer. Do not translate it, explain it or add commentary.",
+      "description": "CityQuest is a voice game for rehearsing travel conversations in Tokyo (Japanese), Paris (French), New York (English) and Mexico City (Spanish). Use this tool when the player asks to start, go to, visit, play, restart or switch to a CityQuest place, in any language. Scenes: station = train station / estación / gare / 駅. restaurant = restaurante / レストラン. market = street market / mercado / marché / 市場. Cities: tokyo = Tokyo / Tokio / 東京. paris = Paris / París / パリ. nyc = New York / Nueva York / ニューヨーク. mexico = Mexico City / Ciudad de México / CDMX / メキシコシティ. Pass city only when the player names one; otherwise omit it and the current city is kept. If the player names only a city, ask which place: station, restaurant or market. After it returns, read the returned line aloud exactly as written (it is in the city's language), then stop and let the player answer. Do not translate it, explain it or add commentary.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -28,6 +28,16 @@
               "market"
             ],
             "description": "Which place: station, restaurant or market. Map the player's words in any language to one of these three IDs."
+          },
+          "city": {
+            "type": "string",
+            "enum": [
+              "tokyo",
+              "paris",
+              "nyc",
+              "mexico"
+            ],
+            "description": "Optional city: tokyo, paris, nyc or mexico. Omit to keep the current city."
           }
         },
         "required": [
@@ -38,7 +48,7 @@
     {
       "name": "respond",
       "title": "Say something to the CityQuest character",
-      "description": "Use this for EVERY line the player says while a CityQuest scene is active, unless they clearly ask for a hint, to repeat, to go slower, or to start or switch scenes. The player may speak Japanese, romaji, English, Spanish (Mexico) or French, or a mix. IMPORTANT: pass the player's EXACT words as transcribed, in the language they used, including mistakes. Do not translate, correct, summarise, complete, answer for the player or reply as the character yourself. After it returns, read the returned Japanese line aloud exactly as written, then stop and wait for the player. If it fails because no scene is active, ask the player which place to visit: station, restaurant or market.",
+      "description": "Use this for EVERY line the player says while a CityQuest scene is active, unless they clearly ask for a hint, to repeat, to go slower, or to start or switch scenes or cities. The player may speak the city's language (Japanese, French, English or Mexican Spanish), romaji, English, or a mix. IMPORTANT: pass the player's EXACT words as transcribed, in the language they used, including mistakes. Do not translate, correct, summarise, complete, answer for the player or reply as the character yourself. After it returns, read the returned line aloud exactly as written, then stop and wait for the player. If it fails because no scene is active, ask the player which place to visit: station, restaurant or market.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -57,7 +67,7 @@
     {
       "name": "get_help",
       "title": "Get help in the current CityQuest scene",
-      "description": "Use when the player asks for help during a CityQuest scene, in any language. type=hint when they ask for a hint, help or what to say (pista, ayuda, indice, aide, ヒント). type=repeat when they ask to hear the line again (repite, otra vez, répète, encore, もう一度). type=slower when they ask for it slower (más despacio, plus lentement, ゆっくり). For repeat or slower, read the returned Japanese line aloud exactly as written. For hint, tell the player the returned hint briefly.",
+      "description": "Use when the player asks for help during a CityQuest scene, in any language. type=hint when they ask for a hint, help or what to say (pista, ayuda, indice, aide, ヒント). type=repeat when they ask to hear the line again (repite, otra vez, répète, encore, もう一度). type=slower when they ask for it slower (más despacio, plus lentement, ゆっくり). For repeat or slower, read the returned line aloud exactly as written. For hint, tell the player the returned hint briefly.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -81,7 +91,7 @@
     {
       "name": "start_station",
       "tool": "start_scene",
-      "description": "Start the CityQuest train station scene.",
+      "description": "Start the CityQuest station scene in the current city.",
       "fixedArgs": {
         "scene": "station"
       },
@@ -89,23 +99,19 @@
         "en": [
           "Start the station scene",
           "Go to the train station",
-          "Take me to the station in CityQuest",
-          "Play the station"
+          "Take me to the train station in CityQuest"
         ],
         "ja": [
           "駅のシーンを始めて",
-          "駅に行きたい",
-          "駅に行く"
+          "駅に行きたい"
         ],
         "es-MX": [
           "Empieza la escena de la estación",
-          "Vamos a la estación",
-          "Llévame a la estación del tren"
+          "Vamos a la estación"
         ],
         "fr": [
           "Commence la scène de la gare",
-          "Va à la gare",
-          "Emmène-moi à la gare"
+          "Va à la gare"
         ]
       },
       "response": {
@@ -118,7 +124,7 @@
     {
       "name": "start_restaurant",
       "tool": "start_scene",
-      "description": "Start the CityQuest restaurant scene.",
+      "description": "Start the CityQuest restaurant scene in the current city.",
       "fixedArgs": {
         "scene": "restaurant"
       },
@@ -126,23 +132,19 @@
         "en": [
           "Start the restaurant scene",
           "Go to the restaurant",
-          "Take me to the restaurant in CityQuest",
-          "Play the restaurant"
+          "Take me to the restaurant in CityQuest"
         ],
         "ja": [
           "レストランのシーンを始めて",
-          "レストランに行きたい",
-          "レストランに行く"
+          "レストランに行きたい"
         ],
         "es-MX": [
           "Empieza la escena del restaurante",
-          "Vamos al restaurante",
-          "Llévame al restaurante"
+          "Vamos al restaurante"
         ],
         "fr": [
           "Commence la scène du restaurant",
-          "Va au restaurant",
-          "Emmène-moi au restaurant"
+          "Va au restaurant"
         ]
       },
       "response": {
@@ -155,7 +157,7 @@
     {
       "name": "start_market",
       "tool": "start_scene",
-      "description": "Start the CityQuest street market scene.",
+      "description": "Start the CityQuest market scene in the current city.",
       "fixedArgs": {
         "scene": "market"
       },
@@ -163,23 +165,19 @@
         "en": [
           "Start the market scene",
           "Go to the street market",
-          "Take me to the market in CityQuest",
-          "Play the market"
+          "Take me to the street market in CityQuest"
         ],
         "ja": [
           "市場のシーンを始めて",
-          "市場に行きたい",
-          "市場に行く"
+          "市場に行きたい"
         ],
         "es-MX": [
           "Empieza la escena del mercado",
-          "Vamos al mercado",
-          "Llévame al mercado"
+          "Vamos al mercado"
         ],
         "fr": [
           "Commence la scène du marché",
-          "Va au marché",
-          "Emmène-moi au marché"
+          "Va au marché"
         ]
       },
       "response": {
@@ -187,6 +185,402 @@
         "ja": "市場",
         "es-MX": "Mercado",
         "fr": "Marché"
+      }
+    },
+    {
+      "name": "start_tokyo_station",
+      "tool": "start_scene",
+      "description": "Start the CityQuest station scene in Tokyo.",
+      "fixedArgs": {
+        "scene": "station",
+        "city": "tokyo"
+      },
+      "utterances": {
+        "en": [
+          "Go to the train station in Tokyo",
+          "Start the Tokyo station scene"
+        ],
+        "ja": [
+          "東京の駅に行きたい",
+          "東京の駅のシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos a la estación de Tokio",
+          "Llévame a la estación en Tokio"
+        ],
+        "fr": [
+          "Va à la gare de Tokyo",
+          "Emmène-moi à la gare à Tokyo"
+        ]
+      },
+      "response": {
+        "en": "Tokyo · Station",
+        "ja": "東京・駅",
+        "es-MX": "Tokio · Estación",
+        "fr": "Tokyo · Gare"
+      }
+    },
+    {
+      "name": "start_tokyo_restaurant",
+      "tool": "start_scene",
+      "description": "Start the CityQuest restaurant scene in Tokyo.",
+      "fixedArgs": {
+        "scene": "restaurant",
+        "city": "tokyo"
+      },
+      "utterances": {
+        "en": [
+          "Go to the restaurant in Tokyo",
+          "Start the Tokyo restaurant scene"
+        ],
+        "ja": [
+          "東京のレストランに行きたい",
+          "東京のレストランのシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos al restaurante de Tokio",
+          "Llévame al restaurante en Tokio"
+        ],
+        "fr": [
+          "Va au restaurant de Tokyo",
+          "Emmène-moi au restaurant à Tokyo"
+        ]
+      },
+      "response": {
+        "en": "Tokyo · Restaurant",
+        "ja": "東京・レストラン",
+        "es-MX": "Tokio · Restaurante",
+        "fr": "Tokyo · Restaurant"
+      }
+    },
+    {
+      "name": "start_tokyo_market",
+      "tool": "start_scene",
+      "description": "Start the CityQuest market scene in Tokyo.",
+      "fixedArgs": {
+        "scene": "market",
+        "city": "tokyo"
+      },
+      "utterances": {
+        "en": [
+          "Go to the street market in Tokyo",
+          "Start the Tokyo market scene"
+        ],
+        "ja": [
+          "東京の市場に行きたい",
+          "東京の市場のシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos al mercado de Tokio",
+          "Llévame al mercado en Tokio"
+        ],
+        "fr": [
+          "Va au marché de Tokyo",
+          "Emmène-moi au marché à Tokyo"
+        ]
+      },
+      "response": {
+        "en": "Tokyo · Market",
+        "ja": "東京・市場",
+        "es-MX": "Tokio · Mercado",
+        "fr": "Tokyo · Marché"
+      }
+    },
+    {
+      "name": "start_paris_station",
+      "tool": "start_scene",
+      "description": "Start the CityQuest station scene in Paris.",
+      "fixedArgs": {
+        "scene": "station",
+        "city": "paris"
+      },
+      "utterances": {
+        "en": [
+          "Go to the train station in Paris",
+          "Start the Paris station scene"
+        ],
+        "ja": [
+          "パリの駅に行きたい",
+          "パリの駅のシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos a la estación de París",
+          "Llévame a la estación en París"
+        ],
+        "fr": [
+          "Va à la gare de Paris",
+          "Emmène-moi à la gare à Paris"
+        ]
+      },
+      "response": {
+        "en": "Paris · Station",
+        "ja": "パリ・駅",
+        "es-MX": "París · Estación",
+        "fr": "Paris · Gare"
+      }
+    },
+    {
+      "name": "start_paris_restaurant",
+      "tool": "start_scene",
+      "description": "Start the CityQuest restaurant scene in Paris.",
+      "fixedArgs": {
+        "scene": "restaurant",
+        "city": "paris"
+      },
+      "utterances": {
+        "en": [
+          "Go to the restaurant in Paris",
+          "Start the Paris restaurant scene"
+        ],
+        "ja": [
+          "パリのレストランに行きたい",
+          "パリのレストランのシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos al restaurante de París",
+          "Llévame al restaurante en París"
+        ],
+        "fr": [
+          "Va au restaurant de Paris",
+          "Emmène-moi au restaurant à Paris"
+        ]
+      },
+      "response": {
+        "en": "Paris · Restaurant",
+        "ja": "パリ・レストラン",
+        "es-MX": "París · Restaurante",
+        "fr": "Paris · Restaurant"
+      }
+    },
+    {
+      "name": "start_paris_market",
+      "tool": "start_scene",
+      "description": "Start the CityQuest market scene in Paris.",
+      "fixedArgs": {
+        "scene": "market",
+        "city": "paris"
+      },
+      "utterances": {
+        "en": [
+          "Go to the street market in Paris",
+          "Start the Paris market scene"
+        ],
+        "ja": [
+          "パリの市場に行きたい",
+          "パリの市場のシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos al mercado de París",
+          "Llévame al mercado en París"
+        ],
+        "fr": [
+          "Va au marché de Paris",
+          "Emmène-moi au marché à Paris"
+        ]
+      },
+      "response": {
+        "en": "Paris · Market",
+        "ja": "パリ・市場",
+        "es-MX": "París · Mercado",
+        "fr": "Paris · Marché"
+      }
+    },
+    {
+      "name": "start_nyc_station",
+      "tool": "start_scene",
+      "description": "Start the CityQuest station scene in New York.",
+      "fixedArgs": {
+        "scene": "station",
+        "city": "nyc"
+      },
+      "utterances": {
+        "en": [
+          "Go to the train station in New York",
+          "Start the New York station scene"
+        ],
+        "ja": [
+          "ニューヨークの駅に行きたい",
+          "ニューヨークの駅のシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos a la estación de Nueva York",
+          "Llévame a la estación en Nueva York"
+        ],
+        "fr": [
+          "Va à la gare de New York",
+          "Emmène-moi à la gare à New York"
+        ]
+      },
+      "response": {
+        "en": "New York · Station",
+        "ja": "ニューヨーク・駅",
+        "es-MX": "Nueva York · Estación",
+        "fr": "New York · Gare"
+      }
+    },
+    {
+      "name": "start_nyc_restaurant",
+      "tool": "start_scene",
+      "description": "Start the CityQuest restaurant scene in New York.",
+      "fixedArgs": {
+        "scene": "restaurant",
+        "city": "nyc"
+      },
+      "utterances": {
+        "en": [
+          "Go to the restaurant in New York",
+          "Start the New York restaurant scene"
+        ],
+        "ja": [
+          "ニューヨークのレストランに行きたい",
+          "ニューヨークのレストランのシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos al restaurante de Nueva York",
+          "Llévame al restaurante en Nueva York"
+        ],
+        "fr": [
+          "Va au restaurant de New York",
+          "Emmène-moi au restaurant à New York"
+        ]
+      },
+      "response": {
+        "en": "New York · Restaurant",
+        "ja": "ニューヨーク・レストラン",
+        "es-MX": "Nueva York · Restaurante",
+        "fr": "New York · Restaurant"
+      }
+    },
+    {
+      "name": "start_nyc_market",
+      "tool": "start_scene",
+      "description": "Start the CityQuest market scene in New York.",
+      "fixedArgs": {
+        "scene": "market",
+        "city": "nyc"
+      },
+      "utterances": {
+        "en": [
+          "Go to the street market in New York",
+          "Start the New York market scene"
+        ],
+        "ja": [
+          "ニューヨークの市場に行きたい",
+          "ニューヨークの市場のシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos al mercado de Nueva York",
+          "Llévame al mercado en Nueva York"
+        ],
+        "fr": [
+          "Va au marché de New York",
+          "Emmène-moi au marché à New York"
+        ]
+      },
+      "response": {
+        "en": "New York · Market",
+        "ja": "ニューヨーク・市場",
+        "es-MX": "Nueva York · Mercado",
+        "fr": "New York · Marché"
+      }
+    },
+    {
+      "name": "start_mexico_station",
+      "tool": "start_scene",
+      "description": "Start the CityQuest station scene in Mexico City.",
+      "fixedArgs": {
+        "scene": "station",
+        "city": "mexico"
+      },
+      "utterances": {
+        "en": [
+          "Go to the train station in Mexico City",
+          "Start the Mexico City station scene"
+        ],
+        "ja": [
+          "メキシコシティの駅に行きたい",
+          "メキシコシティの駅のシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos a la estación de la Ciudad de México",
+          "Llévame a la estación en la Ciudad de México"
+        ],
+        "fr": [
+          "Va à la gare de Mexico",
+          "Emmène-moi à la gare à Mexico"
+        ]
+      },
+      "response": {
+        "en": "Mexico City · Station",
+        "ja": "メキシコシティ・駅",
+        "es-MX": "Ciudad de México · Estación",
+        "fr": "Mexico · Gare"
+      }
+    },
+    {
+      "name": "start_mexico_restaurant",
+      "tool": "start_scene",
+      "description": "Start the CityQuest restaurant scene in Mexico City.",
+      "fixedArgs": {
+        "scene": "restaurant",
+        "city": "mexico"
+      },
+      "utterances": {
+        "en": [
+          "Go to the restaurant in Mexico City",
+          "Start the Mexico City restaurant scene"
+        ],
+        "ja": [
+          "メキシコシティのレストランに行きたい",
+          "メキシコシティのレストランのシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos al restaurante de la Ciudad de México",
+          "Llévame al restaurante en la Ciudad de México"
+        ],
+        "fr": [
+          "Va au restaurant de Mexico",
+          "Emmène-moi au restaurant à Mexico"
+        ]
+      },
+      "response": {
+        "en": "Mexico City · Restaurant",
+        "ja": "メキシコシティ・レストラン",
+        "es-MX": "Ciudad de México · Restaurante",
+        "fr": "Mexico · Restaurant"
+      }
+    },
+    {
+      "name": "start_mexico_market",
+      "tool": "start_scene",
+      "description": "Start the CityQuest market scene in Mexico City.",
+      "fixedArgs": {
+        "scene": "market",
+        "city": "mexico"
+      },
+      "utterances": {
+        "en": [
+          "Go to the street market in Mexico City",
+          "Start the Mexico City market scene"
+        ],
+        "ja": [
+          "メキシコシティの市場に行きたい",
+          "メキシコシティの市場のシーンを始めて"
+        ],
+        "es-MX": [
+          "Vamos al mercado de la Ciudad de México",
+          "Llévame al mercado en la Ciudad de México"
+        ],
+        "fr": [
+          "Va au marché de Mexico",
+          "Emmène-moi au marché à Mexico"
+        ]
+      },
+      "response": {
+        "en": "Mexico City · Market",
+        "ja": "メキシコシティ・市場",
+        "es-MX": "Ciudad de México · Mercado",
+        "fr": "Mexico · Marché"
       }
     },
     {
@@ -303,13 +697,13 @@
       "CityQuest",
       "sumimasen",
       "kudasai",
-      "onegaishimasu",
       "ikura desu ka",
       "okaikei",
-      "doko desu ka",
-      "kekkou desu",
-      "wakarimashita",
-      "arigatou gozaimasu"
+      "s'il vous plaît",
+      "l'addition",
+      "Ciudad de México",
+      "la cuenta",
+      "cuánto cuesta"
     ]
   }
 }

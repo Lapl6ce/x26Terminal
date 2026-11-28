@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { AiError } from "./ai.js";
-import { SCENE_IDS } from "./content.js";
+import { CITY_IDS, SCENE_IDS } from "./content.js";
 import { GameError, MAX_UTTERANCE_CHARS, type Game } from "./state.js";
 import { TOOL_TEXT } from "./toolDefs.js";
 
@@ -26,16 +26,19 @@ async function run(fn: () => Promise<string>): Promise<ToolResult> {
 
 /** A fresh MCP server per request (stateless Streamable HTTP); the Game is shared. */
 export function buildMcpServer(game: Game): McpServer {
-  const server = new McpServer({ name: "cityquest", version: "0.1.0" });
+  const server = new McpServer({ name: "cityquest", version: "0.3.0" });
 
   server.registerTool(
     "start_scene",
     {
       title: TOOL_TEXT.start_scene.title,
       description: TOOL_TEXT.start_scene.description,
-      inputSchema: { scene: z.enum(SCENE_IDS).describe(TOOL_TEXT.start_scene.sceneArg) },
+      inputSchema: {
+        scene: z.enum(SCENE_IDS).describe(TOOL_TEXT.start_scene.sceneArg),
+        city: z.enum(CITY_IDS).optional().describe(TOOL_TEXT.start_scene.cityArg),
+      },
     },
-    ({ scene }) => run(() => game.startScene(scene)),
+    ({ scene, city }) => run(() => game.startScene(scene, city)),
   );
 
   server.registerTool(

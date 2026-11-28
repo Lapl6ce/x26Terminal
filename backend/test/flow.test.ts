@@ -81,7 +81,7 @@ async function reset(base: string) {
 }
 
 const STATE_KEYS = [
-  "sessionId", "scene", "speechId", "reply", "replyLang", "speechRate", "translation", "hint",
+  "sessionId", "city", "scene", "speechId", "reply", "replyLang", "speechRate", "translation", "hint",
   "lastUtterance", "phrases", "culture", "trapAlert", "completed", "stamps", "passport",
 ].sort();
 
@@ -120,7 +120,7 @@ async function main() {
     console.log("\nInitial state and no-scene errors");
     let s = await state(base);
     check("/state has exactly the brief's fields", JSON.stringify(Object.keys(s).sort()) === JSON.stringify(STATE_KEYS), Object.keys(s));
-    check("initial scene is map", s.scene === "map" && s.sessionId === "demo");
+    check("initial scene is map, city tokyo", s.scene === "map" && s.sessionId === "demo" && s.city === "tokyo");
     let r = await call(client, "respond", { utterance: "konnichiwa" });
     check("respond rejected with no active scene", r.isError && /no scene is active/i.test(r.text), r);
     r = await call(client, "get_help", { type: "hint" });
@@ -136,6 +136,7 @@ async function main() {
       check("opening sets scene, speed 1, phrases, completed=false, culture/trap null",
         s.scene === scene && s.speechRate === 1 && s.phrases.length === 3 && s.completed === false && s.culture === null && s.trapAlert === null && s.hint === "" && s.lastUtterance === "");
       check("opening increments speechId", s.speechId === before.speechId + 1);
+      check("omitted city keeps tokyo, replyLang ja-JP", s.city === "tokyo" && s.replyLang === "ja-JP");
 
       const id0 = s.speechId;
       r = await call(client, "get_help", { type: "hint" });
@@ -154,7 +155,7 @@ async function main() {
       const id1 = s.speechId;
       r = await call(client, "respond", { utterance: wrongFirst });
       s = await state(base);
-      check("off-goal reply does not complete", !r.isError && s.completed === false && !s.stamps.includes(scene), r);
+      check("off-goal reply does not complete", !r.isError && s.completed === false && !s.stamps.some((x: any) => x.scene === scene), r);
       check("respond updates reply, lastUtterance, clears hint, speechId+1, speed 1",
         s.reply === r.text && s.lastUtterance === wrongFirst && s.hint === "" && s.speechId === id1 + 1 && s.speechRate === 1 && s.translation.length > 0);
 
@@ -165,16 +166,17 @@ async function main() {
       s = await state(base);
       const c = (await (await fetch(`${base}/health`)).json(), s);
       check("goal met -> completed=true", s.completed === true);
-      check("stamp added once", s.stamps.filter((x: string) => x === scene).length === 1, s.stamps);
-      const entry = s.passport.filter((p: any) => p.scene === scene);
+      check("stamp {city, scene} added once", s.stamps.filter((x: any) => x.city === "tokyo" && x.scene === scene).length === 1 &&
+        s.stamps.every((x: any) => JSON.stringify(Object.keys(x).sort()) === '["city","scene"]'), s.stamps);
+      const entry = s.passport.filter((p: any) => p.city === "tokyo" && p.scene === scene);
       check("passport entry added once with brief's fields",
-        entry.length === 1 && JSON.stringify(Object.keys(entry[0]).sort()) === JSON.stringify(["culture", "phrases", "scene", "trapAlert"]) && entry[0].phrases.length === 3, entry);
+        entry.length === 1 && JSON.stringify(Object.keys(entry[0]).sort()) === JSON.stringify(["city", "culture", "phrases", "scene", "trapAlert"]) && entry[0].phrases.length === 3, entry);
       check("culture/trap revealed match passport", JSON.stringify(c.culture) === JSON.stringify(entry[0]?.culture) && JSON.stringify(c.trapAlert) === JSON.stringify(entry[0]?.trapAlert));
 
       r = await call(client, "respond", { utterance: turns[turns.length - 1] });
       s = await state(base);
       check("talking after completion keeps completed=true and no duplicates",
-        s.completed === true && s.stamps.filter((x: string) => x === scene).length === 1 && s.passport.filter((p: any) => p.scene === scene).length === 1);
+        s.completed === true && s.stamps.filter((x: any) => x.scene === scene).length === 1 && s.passport.filter((p: any) => p.scene === scene).length === 1);
     }
 
     console.log("\nReplay (duplicate prevention)");
@@ -189,8 +191,42 @@ async function main() {
     for (const u of SCRIPTS.station.turns) await call(client, "respond", { utterance: u });
     s = await state(base);
     check("replay completes again", s.completed === true);
-    check("no duplicate stamp after replay", s.stamps.length === 3 && new Set(s.stamps).size === 3, s.stamps);
+    check("no duplicate stamp after replay", s.stamps.length === 3 && new Set(s.stamps.map((x: any) => x.city + "/" + x.scene)).size === 3, s.stamps);
     check("no duplicate passport entry after replay", s.passport.length === 3, s.passport.map((p: any) => p.scene));
+
+    console.log("\nCities (via MCP)");
+    const CITY_SCRIPTS: Record<string, Record<string, string[]>> = {
+      paris: { station: ["Où est la gare ?", "Merci, d'accord"], restaurant: ["Je voudrais une crêpe", "L'addition, s'il vous plaît"], market: ["C'est combien ?", "Je le prends"] },
+      nyc: { station: ["Excuse me, where is Penn Station?", "Got it, thanks"], restaurant: ["Can I get a burger, please?", "Can I get the check?"], market: ["How much is this?", "No thanks"] },
+      mexico: { station: ["¿Dónde está el metro?", "Entendido, gracias"], restaurant: ["Quisiera una torta, por favor", "La cuenta, por favor"], market: ["¿Cuánto cuesta?", "No, gracias"] },
+    };
+    const LANG: Record<string, string> = { paris: "fr-FR", nyc: "en-US", mexico: "es-MX" };
+    for (const [city, scenes] of Object.entries(CITY_SCRIPTS)) {
+      for (const [scene, turns] of Object.entries(scenes)) {
+        // First scene of each city names the city; later ones omit it to test "keep current city".
+        const args = scene === "station" ? { scene, city } : { scene };
+        r = await call(client, "start_scene", args);
+        s = await state(base);
+        check(`${city}/${scene}: start sets city ${scene === "station" ? "(explicit)" : "(kept)"} and replyLang`,
+          !r.isError && s.city === city && s.scene === scene && s.replyLang === LANG[city] && s.reply === r.text, { r, city: s.city, lang: s.replyLang });
+        check(`${city}/${scene}: translation rule`, city === "nyc" ? s.translation === "" : s.translation.length > 0);
+        for (const u of turns) await call(client, "respond", { utterance: u });
+        s = await state(base);
+        check(`${city}/${scene}: completes with stamp and passport entry`, s.completed === true &&
+          s.stamps.filter((x: any) => x.city === city && x.scene === scene).length === 1 &&
+          s.passport.filter((p: any) => p.city === city && p.scene === scene).length === 1);
+      }
+    }
+    check("12 unique stamps and passport entries across 4 cities", s.stamps.length === 12 && new Set(s.stamps.map((x: any) => x.city + "/" + x.scene)).size === 12 && s.passport.length === 12, s.stamps.length);
+    await call(client, "start_scene", { scene: "market", city: "paris" });
+    for (const u of CITY_SCRIPTS.paris.market) await call(client, "respond", { utterance: u });
+    s = await state(base);
+    check("replaying a city scene adds no duplicates", s.stamps.length === 12 && s.passport.length === 12);
+    r = await call(client, "get_help", { type: "hint" });
+    check("hint comes from the current city", !r.isError && /combien/i.test(r.text), r);
+    r = await call(client, "start_scene", { scene: "station", city: "tokyo" });
+    s = await state(base);
+    check("switching back to tokyo works", s.city === "tokyo" && s.replyLang === "ja-JP" && r.text === s.reply);
 
     console.log("\nInvalid input");
     const snap = JSON.stringify(await state(base));
@@ -198,6 +234,8 @@ async function main() {
       ["start_scene unknown scene", { scene: "airport" }],
       ["start_scene map", { scene: "map" }],
       ["start_scene missing arg", {}],
+      ["start_scene unknown city", { scene: "market", city: "london" }],
+      ["start_scene city wrong type", { scene: "market", city: 7 }],
     ];
     for (const [label, args] of bad) {
       r = await call(client, "start_scene", args).catch((e) => ({ text: String(e), isError: true }));
@@ -253,7 +291,7 @@ async function main() {
     s = await state(base);
     check("reset with token -> 200", res.status === 200);
     check("reset returns to map, clears stamps/passport, preserves speechId",
-      s.scene === "map" && s.stamps.length === 0 && s.passport.length === 0 && s.reply === "" && s.speechId === idBefore, s);
+      s.scene === "map" && s.city === "tokyo" && s.stamps.length === 0 && s.passport.length === 0 && s.reply === "" && s.speechId === idBefore, s);
     r = await call(client, "respond", { utterance: "hello" });
     check("respond rejected after reset", r.isError);
     await client.close();
@@ -283,7 +321,7 @@ async function main() {
     const { proc, output } = await startServer({ CONTENT_PATH: bad });
     const code = await waitExit(proc);
     check("invalid content: server refuses to start", code === 1, code);
-    check("invalid content: error names the problems", /INVALID CONTENT/.test(output()) && /restaurant/.test(output()) && /extra/.test(output()), output());
+    check("invalid content: error names the problems", /INVALID CONTENT/.test(output()) && /tokyo/.test(output()) && /paris/.test(output()) && /extra/.test(output()), output());
     fs.rmSync(dir, { recursive: true });
   }
 
@@ -312,8 +350,22 @@ async function main() {
     await g.respond("b");
     const snap = g.snapshot();
     check("model saying goalMet twice adds one stamp/passport entry", snap.stamps.length === 1 && snap.passport.length === 1);
+    const { generateReply: gen } = await import("../src/ai.js");
+    // Empty translation is only allowed for English-language cities.
+    const origFetch = globalThis.fetch;
+    let threwEmpty = false;
+    try {
+      globalThis.fetch = (async () => new Response(JSON.stringify({ content: [{ type: "text", text: '{"reply":"Bonjour","translation":"","goalMet":false}' }] }), { status: 200 })) as any;
+      await gen({ mode: "anthropic", model: "x", anthropicKey: "x", timeoutMs: 1000 } as any,
+        { city: "paris", sceneId: "market", scene: PLACEHOLDER_CONTENT.paris.market, history: [], utterance: "combien ?" });
+    } catch (e) {
+      threwEmpty = e instanceof AiError;
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+    check("empty AI translation rejected for a non-English city", threwEmpty);
     const ok = await generateReply({ mode: "mock", timeoutMs: 8000 } as any, {
-      sceneId: "station", scene: PLACEHOLDER_CONTENT.station, history: [], utterance: "where is shibuya",
+      city: "tokyo", sceneId: "station", scene: PLACEHOLDER_CONTENT.tokyo.station, history: [], utterance: "where is shibuya",
     });
     check("generateReply mock output validates", AiResultSchema.safeParse(ok).success && ok.goalMet === false);
   }
@@ -350,26 +402,33 @@ async function main() {
   {
     const { mockReply } = await import("../src/ai.js");
     const { PLACEHOLDER_CONTENT } = await import("../src/placeholders.js");
-    const runs: [string, "station" | "restaurant" | "market", string[]][] = [
-      ["es station", "station", ["¿Dónde está la estación de Shibuya?", "Gracias, entendido"]],
-      ["fr station", "station", ["Où est la gare de Shibuya ?", "Merci, d'accord"]],
-      ["es restaurant", "restaurant", ["Quisiera un ramen, por favor", "La cuenta, por favor"]],
-      ["fr restaurant", "restaurant", ["Je voudrais des sushis", "L'addition, s'il vous plaît"]],
-      ["es market accept", "market", ["¿Cuánto cuesta esto?", "Sí, me lo llevo"]],
-      ["fr market decline", "market", ["C'est combien ?", "Non merci, trop cher"]],
-      ["en market", "market", ["How much is this?", "No thanks"]],
-      ["ja station", "station", ["渋谷駅はどこですか？", "わかりました、ありがとうございます"]],
+    type Sc = "station" | "restaurant" | "market";
+    type Ci = "tokyo" | "paris" | "nyc" | "mexico";
+    const runs: [string, Ci, Sc, string[]][] = [
+      ["mexico station", "mexico", "station", ["¿Dónde está el metro Zócalo?", "Gracias, entendido"]],
+      ["paris station", "paris", "station", ["Où est la gare de Lyon ?", "Merci, d'accord"]],
+      ["mexico restaurant", "mexico", "restaurant", ["Quisiera unos tacos, por favor", "La cuenta, por favor"]],
+      ["paris restaurant", "paris", "restaurant", ["Je voudrais un croissant", "L'addition, s'il vous plaît"]],
+      ["mexico market accept", "mexico", "market", ["¿Cuánto cuesta esto?", "Sí, me lo llevo"]],
+      ["paris market decline", "paris", "market", ["C'est combien ?", "Non merci, trop cher"]],
+      ["nyc market", "nyc", "market", ["How much is this?", "No thanks"]],
+      ["nyc restaurant", "nyc", "restaurant", ["Can I get a bagel, please?", "Can I get the check?"]],
+      ["tokyo station", "tokyo", "station", ["渋谷駅はどこですか？", "わかりました、ありがとうございます"]],
+      ["tokyo market, English speech", "tokyo", "market", ["How much is this?", "No thanks"]],
     ];
-    for (const [label, scene, us] of runs) {
+    for (const [label, city, scene, us] of runs) {
       const h: any[] = [];
-      const met = us.map((u) => {
-        const r = mockReply({ sceneId: scene, scene: PLACEHOLDER_CONTENT[scene], history: h, utterance: u });
+      const results = us.map((u) => {
+        const r = mockReply({ city, sceneId: scene, scene: PLACEHOLDER_CONTENT[city][scene], history: h, utterance: u });
         h.push({ role: "player", text: u }, { role: "character", text: r.reply });
-        return r.goalMet;
+        return r;
       });
-      check(`${label}: completes on the last turn only`, met.join() === "false,true", met);
+      check(`${label}: completes on the last turn only`, results.map((r) => r.goalMet).join() === "false,true", results);
+      check(`${label}: translation ${city === "nyc" ? "empty" : "present"}`, results.every((r) => (city === "nyc" ? r.translation === "" : r.translation.length > 0)));
     }
-    const early = mockReply({ sceneId: "restaurant", scene: PLACEHOLDER_CONTENT.restaurant, history: [], utterance: "La cuenta, por favor" });
+    const lines = (c: Ci) => mockReply({ city: c, sceneId: "market", scene: PLACEHOLDER_CONTENT[c].market, history: [], utterance: "combien / cuánto / how much / いくら" }).reply;
+    check("mock replies are in each city's language", /円/.test(lines("tokyo")) && /euros/.test(lines("paris")) && /dollars/.test(lines("nyc")) && /pesos/.test(lines("mexico")));
+    const early = mockReply({ city: "mexico", sceneId: "restaurant", scene: PLACEHOLDER_CONTENT.mexico.restaurant, history: [], utterance: "La cuenta, por favor" });
     check("es bill before ordering does not complete", early.goalMet === false);
   }
 
