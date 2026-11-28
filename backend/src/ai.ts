@@ -159,11 +159,14 @@ const E = "(?:$|[\\s,.!?])";
 const w = (alts: string) => new RegExp(`${B}(?:${alts})${E}`, "i");
 
 const R = {
-  askWay: /どこ|道|行きたい|行き方|\bdoko\b|\bmichi\b|ikitai|ikikata|where|direction|how (do|can) i get|way to|d[oó]nde|c[oó]mo llego|c[oó]mo voy|\bo[uù] est|o[uù] se trouve|comment aller|comment je vais/i,
+  toilet: /トイレ|といれ|お手洗い|おてあらい|toire|otearai|toilet|restroom|bathroom|washroom|ba[ñn]o|sanitario|toilettes|\bwc\b/i,
+  // Unicode-aware boundaries: \b treats accented letters as non-word characters.
+  tea: /お茶|おちゃ|緑茶|ocha|(?<!\p{L})(?:tea|t[eé]|th[eé])(?!\p{L})/iu,
+  askWay: /どこ|道|行きたい|行き方|\bdoko\b|\bmichi\b|ikitai|ikikata|where|direction|how (do|can) i get|way to|d[oó]nde|c[oó]mo llego|c[oó]mo voy|\bo[uù] (?:est|sont|se trouve)|comment aller|comment je vais/i,
   ack: /わかりました|分かりました|ありがと|はい|了解|wakarimashita|arigat|\bhai\b|thank|thanks|\bok\b|okay|got it|understood|i see|gracias|entendido|de acuerdo|\bvale\b|merci|compris|d'accord|je vois/i,
   bill: /会計|勘定|お勘定|おかいけい|かいけい|おかんじょう|kaikei|kanjou|kanjo|\bbill\b|\bcheck\b|la cuenta|\bcuenta\b|l'addition|\baddition\b|la note/i,
   order: /ください|お願いします|下さい|注文|kudasai|onegai|chuumon|i'?d like|i'?ll have|i will have|can i (get|have)|order|quiero|quisiera|me da|me trae|je voudrais|je prends|je vais prendre/i,
-  food: /ラーメン|らーめん|すし|寿司|すし|うどん|そば|カレー|天ぷら|ビール|お茶|水|コーヒー|ramen|sushi|udon|soba|curry|tempura|beer|biiru|ocha|\bmizu\b|coffee|tea|water|agua|cerveza|caf[eé]|\bt[eé]\b|bi[eè]re|\beau\b|\bth[eé]\b|croissant|steak|frites|cr[eê]pe|taco|enchilada|pozole|torta|burger|hamburguesa|pizza|bagel|sandwich|salad|ensalada|salade|soup|sopa|soupe/i,
+  food: /ラーメン|らーめん|すし|寿司|すし|うどん|そば|カレー|天ぷら|ビール|お茶|水|コーヒー|ramen|sushi|udon|soba|curry|tempura|beer|biiru|ocha|\bmizu\b|coffee|tea|water|agua|cerveza|caf[eé]|(?<!\p{L})(?:t[eé]|th[eé]|eau)(?!\p{L})|bi[eè]re|croissant|steak|frites|cr[eê]pe|taco|enchilada|pozole|torta|burger|hamburguesa|pizza|bagel|sandwich|salad|ensalada|salade|soup|sopa|soupe/iu,
   price: /いくら|値段|ikura|nedan|how much|price|cost|cu[aá]nto|precio|combien|\bprix\b/i,
   accept: new RegExp(
     /ください|買います|これにします|kudasai|kaimasu|kore ni shimasu|i'?ll take|i will take|i'?ll buy|\byes\b|\bhai\b|はい|me lo llevo|lo llevo|lo compro|je le prends|je la prends|je prends|\boui\b/.source +
@@ -179,9 +182,9 @@ function isOrder(u: string) {
 
 type Line = [reply: string, translation: string];
 type SceneLines = {
-  station: { ask: Line; ack: Line; other: Line };
+  station: { ask: Line; askToilet: Line; ack: Line; other: Line };
   restaurant: { bill: Line; billFirst: Line; ordered: Line; other: Line };
-  market: { price: Line; accept: Line; decline: Line; other: Line };
+  market: { price: Line; priceTea: Line; accept: Line; decline: Line; other: Line };
 };
 
 // Mock character lines per city, in the city's language with an English translation ("" for nyc).
@@ -189,6 +192,7 @@ const LINES: Record<CityId, SceneLines> = {
   tokyo: {
     station: {
       ask: ["まっすぐ行って、二つ目の角を右です。", "Go straight and turn right at the second corner."],
+      askToilet: ["トイレはあちらの階段の横です。", "The toilet is over there, next to the stairs."],
       ack: ["どういたしまして。気をつけて！", "You're welcome. Take care!"],
       other: ["すみません、どこへ行きたいですか？", "Sorry, where would you like to go?"],
     },
@@ -200,6 +204,7 @@ const LINES: Record<CityId, SceneLines> = {
     },
     market: {
       price: ["これは五百円です。", "This one is 500 yen."],
+      priceTea: ["このお茶は千二百円です。静岡のお茶ですよ。", "This tea is 1,200 yen. It's from Shizuoka."],
       accept: ["ありがとうございます！袋に入れますね。", "Thank you! I'll put it in a bag."],
       decline: ["そうですか。また来てくださいね！", "I see. Please come again!"],
       other: ["どれが気になりますか？", "Which one are you interested in?"],
@@ -208,6 +213,7 @@ const LINES: Record<CityId, SceneLines> = {
   paris: {
     station: {
       ask: ["Allez tout droit, puis tournez à droite au deuxième carrefour.", "Go straight, then turn right at the second intersection."],
+      askToilet: ["Les toilettes sont là-bas, à côté de l'escalier.", "The toilets are over there, next to the stairs."],
       ack: ["Je vous en prie. Bonne journée !", "You're welcome. Have a nice day!"],
       other: ["Pardon, où voulez-vous aller ?", "Sorry, where would you like to go?"],
     },
@@ -219,6 +225,7 @@ const LINES: Record<CityId, SceneLines> = {
     },
     market: {
       price: ["Celui-ci, c'est cinq euros.", "This one is five euros."],
+      priceTea: ["Ce thé, c'est huit euros la boîte.", "This tea is eight euros a box."],
       accept: ["Merci ! Je vous le mets dans un sac.", "Thank you! I'll put it in a bag for you."],
       decline: ["Pas de souci. Bonne journée !", "No problem. Have a nice day!"],
       other: ["Qu'est-ce qui vous intéresse ?", "What are you interested in?"],
@@ -227,6 +234,7 @@ const LINES: Record<CityId, SceneLines> = {
   nyc: {
     station: {
       ask: ["Go straight and take a right at the second corner.", ""],
+      askToilet: ["The restroom's over there, right next to the stairs.", ""],
       ack: ["No problem. Have a good one!", ""],
       other: ["Sorry, where are you trying to go?", ""],
     },
@@ -238,6 +246,7 @@ const LINES: Record<CityId, SceneLines> = {
     },
     market: {
       price: ["That one's five dollars.", ""],
+      priceTea: ["The tea's eight dollars a box.", ""],
       accept: ["Great, I'll bag it for you.", ""],
       decline: ["No worries, have a good day!", ""],
       other: ["Anything catch your eye?", ""],
@@ -246,6 +255,7 @@ const LINES: Record<CityId, SceneLines> = {
   mexico: {
     station: {
       ask: ["Siga derecho y dé vuelta a la derecha en la segunda esquina.", "Go straight and turn right at the second corner."],
+      askToilet: ["El baño está allá, junto a las escaleras.", "The bathroom is over there, next to the stairs."],
       ack: ["De nada. ¡Que le vaya bien!", "You're welcome. Take care!"],
       other: ["Perdón, ¿a dónde quiere ir?", "Sorry, where do you want to go?"],
     },
@@ -257,6 +267,7 @@ const LINES: Record<CityId, SceneLines> = {
     },
     market: {
       price: ["Este cuesta cincuenta pesos.", "This one costs fifty pesos."],
+      priceTea: ["El té cuesta ochenta pesos la caja.", "The tea costs eighty pesos a box."],
       accept: ["¡Gracias! Se lo pongo en una bolsa.", "Thank you! I'll put it in a bag for you."],
       decline: ["No se preocupe. ¡Que tenga buen día!", "Don't worry. Have a nice day!"],
       other: ["¿Qué le interesa?", "What are you interested in?"],
@@ -275,7 +286,7 @@ export function mockReply(input: AiInput): AiResult {
     case "station": {
       const askedBefore = earlier.some((t) => R.askWay.test(t));
       if (askedBefore && R.ack.test(u)) return out(L.station.ack, true);
-      if (R.askWay.test(u)) return out(L.station.ask, false);
+      if (R.askWay.test(u)) return out(R.toilet.test(u) ? L.station.askToilet : L.station.ask, false);
       return out(L.station.other, false);
     }
     case "restaurant": {
@@ -290,7 +301,7 @@ export function mockReply(input: AiInput): AiResult {
       const askedBefore = earlier.some((t) => R.price.test(t));
       if (askedBefore && R.decline.test(u)) return out(L.market.decline, true);
       if (askedBefore && R.accept.test(u)) return out(L.market.accept, true);
-      if (R.price.test(u)) return out(L.market.price, false);
+      if (R.price.test(u)) return out(R.tea.test(u) ? L.market.priceTea : L.market.price, false);
       return out(L.market.other, false);
     }
   }

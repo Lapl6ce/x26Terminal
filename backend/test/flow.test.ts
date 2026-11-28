@@ -426,6 +426,33 @@ async function main() {
       check(`${label}: completes on the last turn only`, results.map((r) => r.goalMet).join() === "false,true", results);
       check(`${label}: translation ${city === "nyc" ? "empty" : "present"}`, results.every((r) => (city === "nyc" ? r.translation === "" : r.translation.length > 0)));
     }
+    // Two different opening questions per scene -> two different replies, both still complete the scene.
+    const variant = (city: Ci, scene: Sc, first: string, second: string) => {
+      const h: any[] = [];
+      const a = mockReply({ city, sceneId: scene, scene: PLACEHOLDER_CONTENT[city][scene], history: h, utterance: first });
+      h.push({ role: "player", text: first }, { role: "character", text: a.reply });
+      const b = mockReply({ city, sceneId: scene, scene: PLACEHOLDER_CONTENT[city][scene], history: h, utterance: second });
+      return { first: a.reply, met: [a.goalMet, b.goalMet].join() };
+    };
+    const VARIANTS: [Ci, Sc, string, string, string][] = [
+      ["tokyo", "station", "すみません、渋谷駅はどこですか？", "トイレはどこですか？", "わかりました"],
+      ["tokyo", "station", "Shibuya eki wa doko desu ka?", "Toire wa doko desu ka?", "arigatou gozaimasu"],
+      ["tokyo", "station", "Where is Shibuya station?", "Where is the toilet?", "Got it, thanks"],
+      ["tokyo", "market", "これはいくらですか？", "このお茶はいくらですか？", "けっこうです"],
+      ["tokyo", "market", "Kore wa ikura desu ka?", "Kono ocha wa ikura desu ka?", "kore o kudasai"],
+      ["tokyo", "market", "How much is this?", "How much is this tea?", "No thank you"],
+      ["paris", "station", "Où est la gare ?", "Où sont les toilettes ?", "Merci"],
+      ["paris", "market", "C'est combien ?", "Ce thé, c'est combien ?", "Non merci"],
+      ["nyc", "station", "Where is Penn Station?", "Where is the restroom?", "Thanks"],
+      ["nyc", "market", "How much is this?", "How much is the tea?", "I'll take it"],
+      ["mexico", "station", "¿Dónde está el metro?", "¿Dónde está el baño?", "Gracias"],
+      ["mexico", "market", "¿Cuánto cuesta esto?", "¿Cuánto cuesta el té?", "Me lo llevo"],
+    ];
+    for (const [city, scene, a, b, end] of VARIANTS) {
+      const ra = variant(city, scene, a, end);
+      const rb = variant(city, scene, b, end);
+      check(`${city}/${scene} two lines, two replies: "${a}" vs "${b}"`, ra.first !== rb.first && ra.met === "false,true" && rb.met === "false,true", { ra, rb });
+    }
     const lines = (c: Ci) => mockReply({ city: c, sceneId: "market", scene: PLACEHOLDER_CONTENT[c].market, history: [], utterance: "combien / cuánto / how much / いくら" }).reply;
     check("mock replies are in each city's language", /円/.test(lines("tokyo")) && /euros/.test(lines("paris")) && /dollars/.test(lines("nyc")) && /pesos/.test(lines("mexico")));
     const early = mockReply({ city: "mexico", sceneId: "restaurant", scene: PLACEHOLDER_CONTENT.mexico.restaurant, history: [], utterance: "La cuenta, por favor" });
