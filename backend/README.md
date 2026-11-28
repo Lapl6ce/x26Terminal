@@ -17,7 +17,7 @@ cd backend
 npm install
 cp .env.example .env        # then set ADMIN_TOKEN (openssl rand -hex 32)
 npm run dev                 # http://127.0.0.1:8787
-npm test                    # full mock flow: 88 checks, starts its own server
+npm test                    # full mock flow + manifest checks, starts its own server
 npm run check-content       # validate content/content.json against the brief
 ```
 
@@ -79,7 +79,12 @@ Sources: [docs.voiceos.com manifest reference](https://docs.voiceos.com/integrat
 
 VoiceOS integrations are a folder containing `voiceos.integration.json`. The `remote-mcp` runtime connects to a Streamable-HTTP MCP server at `runtime.url`. That matches this server.
 
-1. Deploy over HTTPS (see below). Then edit `voiceos/voiceos.integration.json` and set `runtime.url` to `https://YOUR_DOMAIN/mcp`.
+1. Deploy over HTTPS (see below). Then regenerate the manifest with your URL: `npm run manifest -- https://YOUR_DOMAIN/mcp`. **Don't hand-edit `voiceos/voiceos.integration.json`.** Everything the VoiceOS agent is told lives in `src/toolDefs.ts`, and both the server and the manifest are built from it. That file holds:
+   - the tool descriptions
+   - the intents, with example phrases in en, ja, es-MX and fr
+   - the speech-recognition vocabulary
+
+   `npm test` fails if the manifest and the server drift apart, or if the manifest breaks a documented VoiceOS limit.
 2. Validate the manifest: `bunx @voiceos/integration-sdk validate voiceos/voiceos.integration.json`. Fix whatever it reports. **This hasn't been run yet**, because Bun and the SDK aren't installed here.
 3. In the VoiceOS app, go to **Settings → Agent Mode → Integrations → Install from folder** and pick `backend/voiceos/`. After any edit, use **Reload**.
 4. Say something like "Start the market scene in CityQuest" and watch `GET /state` change.
@@ -88,6 +93,7 @@ Notes:
 - **Not documented, so unverified:**
   - whether `runtime.url` should include the `/mcp` path (the docs example uses a bare origin)
   - whether `permissions.network` is needed for `remote-mcp`
+- **Languages:** players can speak Japanese, romaji, English, Mexican Spanish or French. The character always replies in Japanese, and the `translation` field is in English, per the brief. VoiceOS has no system-prompt field, so the agent is steered by tool descriptions, intents and `asr.vocabulary`.
 - The manifest has no `confirmation` on any tool. The docs ask for confirmation on "acting" tools, but these only change in-memory game state, and a confirmation dialog every turn would break the voice flow. Change this if the validator or reviewers insist.
 - **VoiceOS auth for `/mcp` — WARNING.** The docs describe `auth.kind: "apiKey"` values being injected as **environment variables**, which applies to local servers. They don't document how, or whether, VoiceOS sends credentials to a `remote-mcp` server, so there's no documented way to make it send our `MCP_TOKEN` header. **So unless VoiceOS turns out to support headers, `/mcp` has to run with `MCP_TOKEN` unset, which leaves it UNPROTECTED.** Anyone who finds the URL can drive the demo game. They can't read secrets or call the AI beyond normal use, but they can spend AI credits. Mitigations:
   - use an unguessable hostname or path

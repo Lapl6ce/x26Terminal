@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AiError } from "./ai.js";
 import { SCENE_IDS } from "./content.js";
 import { GameError, MAX_UTTERANCE_CHARS, type Game } from "./state.js";
+import { TOOL_TEXT } from "./toolDefs.js";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
@@ -30,10 +31,9 @@ export function buildMcpServer(game: Game): McpServer {
   server.registerTool(
     "start_scene",
     {
-      title: "Start a CityQuest scene",
-      description:
-        "Start (or restart) a Tokyo practice scene. Use when the player picks a place to visit: station (Train Station), restaurant (Restaurant) or market (Street Market). Returns the character's opening line in Japanese; read it to the player.",
-      inputSchema: { scene: z.enum(SCENE_IDS).describe("Scene ID: station, restaurant or market") },
+      title: TOOL_TEXT.start_scene.title,
+      description: TOOL_TEXT.start_scene.description,
+      inputSchema: { scene: z.enum(SCENE_IDS).describe(TOOL_TEXT.start_scene.sceneArg) },
     },
     ({ scene }) => run(() => game.startScene(scene)),
   );
@@ -41,17 +41,10 @@ export function buildMcpServer(game: Game): McpServer {
   server.registerTool(
     "respond",
     {
-      title: "Say something to the character",
-      description:
-        "Send what the player just said to the character in the active scene and get the character's reply. " +
-        "IMPORTANT: pass the player's EXACT words as transcribed, including Japanese, romaji, English or mixed speech and any mistakes. " +
-        "Do not translate, correct, summarise, complete or rewrite them. Fails if no scene is active.",
+      title: TOOL_TEXT.respond.title,
+      description: TOOL_TEXT.respond.description,
       inputSchema: {
-        utterance: z
-          .string()
-          .min(1)
-          .max(MAX_UTTERANCE_CHARS)
-          .describe("The player's exact words, verbatim. No translation or rewriting."),
+        utterance: z.string().min(1).max(MAX_UTTERANCE_CHARS).describe(TOOL_TEXT.respond.utteranceArg),
       },
     },
     ({ utterance }) => run(() => game.respond(utterance)),
@@ -60,10 +53,9 @@ export function buildMcpServer(game: Game): McpServer {
   server.registerTool(
     "get_help",
     {
-      title: "Get help in the current scene",
-      description:
-        "Help for the active scene. type=hint returns a text hint shown on screen. type=repeat replays the character's last line. type=slower replays it slowly. Fails if no scene is active.",
-      inputSchema: { type: z.enum(["hint", "repeat", "slower"]).describe("hint, repeat or slower") },
+      title: TOOL_TEXT.get_help.title,
+      description: TOOL_TEXT.get_help.description,
+      inputSchema: { type: z.enum(["hint", "repeat", "slower"]).describe(TOOL_TEXT.get_help.typeArg) },
     },
     ({ type }) => run(() => game.help(type)),
   );

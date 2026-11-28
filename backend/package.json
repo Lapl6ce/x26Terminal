@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check-content": "tsx src/checkContent.ts",
-    "test": "tsx test/flow.test.ts"
+    "test": "tsx test/flow.test.ts",
+    "manifest": "tsx src/buildManifest.ts"
   },
   "type": "module",
   "dependencies": {

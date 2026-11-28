@@ -60,7 +60,7 @@ export function buildPrompt(input: AiInput): { system: string; user: string } {
     `Rules:`,
     `- Reply in character, in the language ${s.replyLang}, using one or two short, simple, polite sentences a beginner can follow.`,
     `- Keep the scene moving toward the player's goal. Do not lecture or correct grammar.`,
-    `- The player's words come from speech recognition. They may be Japanese, romaji, English or a mix. Accept simple wording.`,
+    `- The player's words come from speech recognition. They may be Japanese, romaji, English, Spanish (Mexico), French or a mix. Understand them in any of these languages and accept simple wording, but always reply in Japanese (${s.replyLang}).`,
     `- Never judge or mention pronunciation.`,
     `- "translation" is a natural English translation of your reply.`,
     `- "goalMet" is true only if the transcript of this attempt, including the newest player line, shows the player has completed the whole goal. Otherwise false.`,
@@ -145,15 +145,24 @@ async function callOpenAI(cfg: Config["ai"], input: AiInput): Promise<string> {
 // Deterministic keyword judge so the full flow can be tested without any API key.
 // It reads the transcript only (never pronunciation) and accepts Japanese, romaji or English.
 
+// Accented letters aren't \w, so use explicit boundaries for es/fr words.
+const B = "(?:^|[\\s¡¿,.!?])";
+const E = "(?:$|[\\s,.!?])";
+const w = (alts: string) => new RegExp(`${B}(?:${alts})${E}`, "i");
+
 const R = {
-  askWay: /どこ|道|行きたい|行き方|\bdoko\b|\bmichi\b|ikitai|ikikata|where|direction|how (do|can) i get|way to/i,
-  ack: /わかりました|分かりました|ありがと|はい|了解|wakarimashita|arigat|\bhai\b|thank|thanks|\bok\b|okay|got it|understood|i see/i,
-  bill: /会計|勘定|お勘定|kaikei|kanjou|kanjo|\bbill\b|\bcheck\b/i,
-  order: /ください|お願いします|下さい|注文|kudasai|onegai|chuumon|i'?d like|i'?ll have|i will have|can i (get|have)|order/i,
-  food: /ラーメン|寿司|すし|うどん|そば|カレー|天ぷら|ビール|お茶|水|コーヒー|ramen|sushi|udon|soba|curry|tempura|beer|biiru|ocha|\bmizu\b|coffee|tea|water/i,
-  price: /いくら|値段|ikura|nedan|how much|price|cost/i,
-  accept: /ください|買います|これにします|kudasai|kaimasu|kore ni shimasu|i'?ll take|i will take|i'?ll buy|\byes\b|\bhai\b|はい/i,
-  decline: /けっこう|結構|いいえ|大丈夫です|遠慮|また来ます|kekkou|\biie\b|daijoubu|enryo|mata kimasu|no thank|no,? thanks|maybe later|not today|too expensive/i,
+  askWay: /どこ|道|行きたい|行き方|\bdoko\b|\bmichi\b|ikitai|ikikata|where|direction|how (do|can) i get|way to|d[oó]nde|c[oó]mo llego|c[oó]mo voy|\bo[uù] est|o[uù] se trouve|comment aller|comment je vais/i,
+  ack: /わかりました|分かりました|ありがと|はい|了解|wakarimashita|arigat|\bhai\b|thank|thanks|\bok\b|okay|got it|understood|i see|gracias|entendido|de acuerdo|\bvale\b|merci|compris|d'accord|je vois/i,
+  bill: /会計|勘定|お勘定|kaikei|kanjou|kanjo|\bbill\b|\bcheck\b|la cuenta|\bcuenta\b|l'addition|\baddition\b|la note/i,
+  order: /ください|お願いします|下さい|注文|kudasai|onegai|chuumon|i'?d like|i'?ll have|i will have|can i (get|have)|order|quiero|quisiera|me da|me trae|je voudrais|je prends|je vais prendre/i,
+  food: /ラーメン|寿司|すし|うどん|そば|カレー|天ぷら|ビール|お茶|水|コーヒー|ramen|sushi|udon|soba|curry|tempura|beer|biiru|ocha|\bmizu\b|coffee|tea|water|agua|cerveza|caf[eé]|\bt[eé]\b|bi[eè]re|\beau\b|\bth[eé]\b/i,
+  price: /いくら|値段|ikura|nedan|how much|price|cost|cu[aá]nto|precio|combien|\bprix\b/i,
+  accept: new RegExp(
+    /ください|買います|これにします|kudasai|kaimasu|kore ni shimasu|i'?ll take|i will take|i'?ll buy|\byes\b|\bhai\b|はい|me lo llevo|lo llevo|lo compro|je le prends|je la prends|je prends|\boui\b/.source +
+      "|" + w("s[ií]").source,
+    "i",
+  ),
+  decline: /けっこう|結構|いいえ|大丈夫です|遠慮|また来ます|kekkou|\biie\b|daijoubu|enryo|mata kimasu|no thank|no,? thanks|maybe later|not today|too expensive|no,? gracias|muy caro|demasiado caro|non,? merci|trop cher|pas aujourd'hui/i,
 };
 
 function isOrder(u: string) {

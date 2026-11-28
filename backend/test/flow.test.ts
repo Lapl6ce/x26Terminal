@@ -108,6 +108,14 @@ async function main() {
     check("lists exactly start_scene, respond, get_help", JSON.stringify(tools.map((t) => t.name).sort()) === JSON.stringify(["get_help", "respond", "start_scene"]));
     const respondTool = tools.find((t) => t.name === "respond");
     check("respond description demands exact words", /exact words/i.test(respondTool?.description ?? ""));
+    const manifest = JSON.parse(fs.readFileSync(path.join(backendDir, "voiceos", "voiceos.integration.json"), "utf8"));
+    for (const t of tools) {
+      const m = manifest.tools.find((x: any) => x.name === t.name);
+      check(`manifest ${t.name} description matches server`, m && m.description === t.description && m.title === t.title);
+      check(`manifest ${t.name} arg descriptions match server`,
+        m && JSON.stringify(Object.fromEntries(Object.entries(m.inputSchema.properties).map(([k, v]: any) => [k, v.description]))) ===
+          JSON.stringify(Object.fromEntries(Object.entries((t.inputSchema as any).properties).map(([k, v]: any) => [k, v.description]))));
+    }
 
     console.log("\nInitial state and no-scene errors");
     let s = await state(base);
@@ -308,6 +316,61 @@ async function main() {
       sceneId: "station", scene: PLACEHOLDER_CONTENT.station, history: [], utterance: "where is shibuya",
     });
     check("generateReply mock output validates", AiResultSchema.safeParse(ok).success && ok.goalMet === false);
+  }
+
+  console.log("\nVoiceOS manifest vs documented limits");
+  {
+    const { buildManifest } = await import("../src/toolDefs.js");
+    const file = JSON.parse(fs.readFileSync(path.join(backendDir, "voiceos", "voiceos.integration.json"), "utf8"));
+    check("manifest file is up to date (npm run manifest)", JSON.stringify(file) === JSON.stringify(buildManifest(file.runtime.url)));
+    check("required top-level fields", ["schemaVersion", "id", "version", "name", "summary", "publisher", "runtime", "tools"].every((k) => k in file) && file.schemaVersion === 1);
+    check("summary 1-140 chars", file.summary.length >= 1 && file.summary.length <= 140, file.summary.length);
+    check("runtime is remote-mcp over https", file.runtime.kind === "remote-mcp" && /^https:\/\//.test(file.runtime.url));
+    check("tool names snake_case and unique", file.tools.every((t: any) => /^[a-z][a-z0-9_]*$/.test(t.name)) && new Set(file.tools.map((t: any) => t.name)).size === file.tools.length);
+    const toolNames = new Set(file.tools.map((t: any) => t.name));
+    const intents = file.intents as any[];
+    check("at most 30 intents, unique valid names", intents.length <= 30 && new Set(intents.map((i) => i.name)).size === intents.length && intents.every((i) => /^[a-z][a-z0-9_]{0,63}$/.test(i.name)));
+    check("intent tools exist", intents.every((i) => toolNames.has(i.tool)));
+    check("intent descriptions 1-1000 chars", intents.every((i) => i.description.length >= 1 && i.description.length <= 1000));
+    check("intent utterances: 1-20 langs, 1-20 per lang, <=500 chars", intents.every((i) => {
+      const langs = Object.entries(i.utterances) as [string, string[]][];
+      return langs.length >= 1 && langs.length <= 20 && langs.every(([, us]) => us.length >= 1 && us.length <= 20 && us.every((u) => u.trim().length > 0 && u.length <= 500));
+    }));
+    check("intent covers en, ja, es-MX, fr with a response each", intents.every((i) => ["en", "ja", "es-MX", "fr"].every((l) => i.utterances[l]?.length && typeof i.response[l] === "string" && i.response[l].length <= 500)));
+    check("every required tool input is fixed in each intent", intents.every((i) => {
+      const tool = file.tools.find((t: any) => t.name === i.tool);
+      return tool.inputSchema.required.every((r: string) => i.fixedArgs && r in i.fixedArgs && tool.inputSchema.properties[r].enum.includes(i.fixedArgs[r]));
+    }));
+    check("no placeholders without slots", intents.every((i) => !JSON.stringify([i.utterances, i.response]).match(/\{[a-z_]+\}/)));
+    const vocab = file.asr.vocabulary as string[];
+    check("asr.vocabulary <=50 terms, 1-80 chars, no commas", vocab.length <= 50 && vocab.every((v) => v.trim().length >= 1 && v.length <= 80 && !/[,\x00-\x1f]/.test(v)));
+  }
+
+  console.log("\nMultilingual mock judge (es-MX, fr, en, ja)");
+  {
+    const { mockReply } = await import("../src/ai.js");
+    const { PLACEHOLDER_CONTENT } = await import("../src/placeholders.js");
+    const runs: [string, "station" | "restaurant" | "market", string[]][] = [
+      ["es station", "station", ["¿Dónde está la estación de Shibuya?", "Gracias, entendido"]],
+      ["fr station", "station", ["Où est la gare de Shibuya ?", "Merci, d'accord"]],
+      ["es restaurant", "restaurant", ["Quisiera un ramen, por favor", "La cuenta, por favor"]],
+      ["fr restaurant", "restaurant", ["Je voudrais des sushis", "L'addition, s'il vous plaît"]],
+      ["es market accept", "market", ["¿Cuánto cuesta esto?", "Sí, me lo llevo"]],
+      ["fr market decline", "market", ["C'est combien ?", "Non merci, trop cher"]],
+      ["en market", "market", ["How much is this?", "No thanks"]],
+      ["ja station", "station", ["渋谷駅はどこですか？", "わかりました、ありがとうございます"]],
+    ];
+    for (const [label, scene, us] of runs) {
+      const h: any[] = [];
+      const met = us.map((u) => {
+        const r = mockReply({ sceneId: scene, scene: PLACEHOLDER_CONTENT[scene], history: h, utterance: u });
+        h.push({ role: "player", text: u }, { role: "character", text: r.reply });
+        return r.goalMet;
+      });
+      check(`${label}: completes on the last turn only`, met.join() === "false,true", met);
+    }
+    const early = mockReply({ sceneId: "restaurant", scene: PLACEHOLDER_CONTENT.restaurant, history: [], utterance: "La cuenta, por favor" });
+    check("es bill before ordering does not complete", early.goalMet === false);
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);
