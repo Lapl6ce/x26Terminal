@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "com.cityquest.tokyo",
+  "version": "0.1.0",
+  "name": "CityQuest",
+  "summary": "Rehearse beginner Japanese for a Tokyo trip by talking to characters at a station, restaurant and market.",
+  "publisher": { "id": "pub_cityquest", "name": "CityQuest" },
+  "runtime": { "kind": "remote-mcp", "url": "https://REPLACE_WITH_YOUR_DOMAIN/mcp" },
+  "tools": [
+    {
+      "name": "start_scene",
+      "title": "Start a CityQuest scene",
+      "description": "Start (or restart) a Tokyo practice scene. Use when the player picks a place to visit: station (Train Station), restaurant (Restaurant) or market (Street Market). Returns the character's opening line in Japanese; read it to the player.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": { "type": "string", "enum": ["station", "restaurant", "market"], "description": "Scene ID: station, restaurant or market" }
+        },
+        "required": ["scene"]
+      }
+    },
+    {
+      "name": "respond",
+      "title": "Say something to the character",
+      "description": "Send what the player just said to the character in the active scene and get the character's reply. IMPORTANT: pass the player's EXACT words as transcribed, including Japanese, romaji, English or mixed speech and any mistakes. Do not translate, correct, summarise, complete or rewrite them. Fails if no scene is active.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "utterance": { "type": "string", "minLength": 1, "maxLength": 500, "description": "The player's exact words, verbatim. No translation or rewriting." }
+        },
+        "required": ["utterance"]
+      }
+    },
+    {
+      "name": "get_help",
+      "title": "Get help in the current scene",
+      "description": "Help for the active scene. type=hint returns a text hint shown on screen. type=repeat replays the character's last line. type=slower replays it slowly. Fails if no scene is active.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "enum": ["hint", "repeat", "slower"], "description": "hint, repeat or slower" }
+        },
+        "required": ["type"]
+      }
+    }
+  ]
+}
