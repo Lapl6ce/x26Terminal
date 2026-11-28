@@ -95,7 +95,7 @@ async function main() {
   const contentPath = process.env.CONTENT_PATH;
   const { proc, base, output } = await startServer({
     ADMIN_TOKEN: ADMIN,
-    FRONTEND_ORIGIN: ORIGIN,
+    FRONTEND_ORIGIN: `${ORIGIN}, https://second.example`,
     ...(contentPath ? { CONTENT_PATH: contentPath } : {}),
   });
   try {
@@ -267,6 +267,8 @@ async function main() {
     check("GET /mcp -> 405", res.status === 405, res.status);
     res = await fetch(`${base}/state`, { headers: { origin: ORIGIN } });
     check("CORS allows configured origin", res.headers.get("access-control-allow-origin") === ORIGIN, res.headers.get("access-control-allow-origin"));
+    res = await fetch(`${base}/state`, { headers: { origin: "https://second.example" } });
+    check("CORS allows a second listed origin", res.headers.get("access-control-allow-origin") === "https://second.example");
     res = await fetch(`${base}/state`, { headers: { origin: "https://evil.example" } });
     check("CORS refuses other origins", res.headers.get("access-control-allow-origin") === null);
     res = await fetch(`${base}/reset`, { method: "POST", headers: { origin: ORIGIN } });

@@ -43,7 +43,7 @@ export function createApp(cfg: Config, game: Game, loaded: LoadedContent) {
 
   // ---- GET /state: public, CORS for the configured frontend origin only ----
   const stateCors = cors({
-    origin: (origin, cb) => cb(null, !!origin && !!cfg.frontendOrigin && origin === cfg.frontendOrigin),
+    origin: (origin, cb) => cb(null, !!origin && cfg.frontendOrigins.includes(origin)),
     methods: ["GET"],
   });
   app.options("/state", stateCors);

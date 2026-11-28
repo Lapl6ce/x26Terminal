@@ -52,7 +52,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   return {
     host: e.HOST,
     port: e.PORT,
-    frontendOrigin: e.FRONTEND_ORIGIN?.replace(/\/$/, ""),
+    // Comma-separated list allowed, e.g. published site + Lovable preview + localhost.
+    frontendOrigins: csv(e.FRONTEND_ORIGIN).map((o) => o.replace(/\/$/, "")),
     adminToken: e.ADMIN_TOKEN,
     mcpToken: e.MCP_TOKEN,
     allowedHosts: allowedHosts.length ? allowedHosts : ["localhost", "127.0.0.1"],
@@ -71,7 +72,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
 export function describeConfig(c: Config) {
   return {
     listen: `${c.host}:${c.port}`,
-    frontendOrigin: c.frontendOrigin ?? "(not set: /state CORS disabled)",
+    frontendOrigins: c.frontendOrigins.length ? c.frontendOrigins.join(",") : "(not set: /state CORS disabled)",
     adminToken: c.adminToken ? "set" : "NOT SET (POST /reset disabled)",
     mcpAuth: c.mcpToken ? "bearer token required" : "NONE (/mcp is unprotected)",
     allowedHosts: c.allowedHosts.join(","),
